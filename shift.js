@@ -66,6 +66,7 @@ async function startShift(level=1){
   }
  }catch{}
  close()
+ sound.scene('job')
  $('#work').hidden=false
  $('#controls').textContent='Наклоняй телефон'
  let x=180,y=250,vx=0,vy=0,time=-2.5,last=performance.now(),next=2
@@ -127,6 +128,10 @@ async function startShift(level=1){
    const o=obstacles[i],age=time-o.drop
    if(age>(o.cup?10:.32)){obstacles.splice(i,1);continue}
    if(age<0)continue
+   if(!o.sounded){
+    o.sounded=true
+    sound.play(o.cup?'fx':'slap',.7)
+   }
    if(!o.cup){
     if(age<.15&&Math.hypot(x-o.x,y-o.y)<o.r+7)return end()
    }else{
@@ -140,6 +145,7 @@ async function startShift(level=1){
   for(const b of blades){
    b.angle+=b.omega*dt*rules.speed
    if(time-b.born<rules.warning)continue
+   if(!b.sounded){b.sounded=true;sound.play('blade',.44)}
    b.x+=b.dx*dt;b.y+=b.dy*dt
    if(b.x<40||b.x>320)b.dx*=-1
    if(b.y<40||b.y>460)b.dy*=-1
@@ -154,6 +160,7 @@ async function startShift(level=1){
   while(delta>0&&active){const dt=Math.min(.008,delta);step(dt);delta-=dt}
   if(!active)return
   c=g;g.setTransform(2,0,0,2,0,0)
+  sound.roll(Math.hypot(vx,vy))
   rect(0,0,360,500,gradient(0,0,360,500,'#346469','#14343f'))
   for(let i=10;i<360;i+=20)for(let j=10;j<500;j+=20)rect(i,j,1,1,'#ffffff3a')
   for(const b of blades){

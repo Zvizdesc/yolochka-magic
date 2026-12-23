@@ -1,10 +1,12 @@
 const $=s=>document.querySelector(s)
 const tg=window.Telegram?.WebApp,dialog=$('dialog'),body=$('article')
 const demo=location.protocol==='file:'||location.hostname==='127.0.0.1'
-const key='flat-2-'+(demo?'demo':tg?.initDataUnsafe?.user?.id||'local')
+const playerKey=demo?'demo':tg?.initDataUnsafe?.user?.id||'local'
+const key='flat-3-'+playerKey
 const query=new URLSearchParams(location.search)
 let data=JSON.parse(localStorage.getItem(key)||'null')||{flat:newFlat(),device:crypto.randomUUID(),seq:0,pending:[],friends:[]}
 let flat=data.flat,guest=null,origin='',timer,toastTimer,working=false,first=true,map
+let visitAfterMove
 function el(tag,text,parent=body,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
 }
@@ -17,15 +19,25 @@ function say(t){
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.textContent='',2600)
 }
 function sheet(t){
+ sound.scene(t==='Леруа Мерлен'?'shop':t==='Куда пойдём?'||t==='Карта России'?'street':flat.place?'home':'quiet')
+ $('#close').hidden=!flat.place&&t!=='Выбери дом'
  dialog.classList.remove('atlas');map?.remove();map=null
  $('h2').textContent=t;body.replaceChildren()
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0;tg?.BackButton?.show()
 }
-function close(){dialog.close()}
+function close(){
+ if(!flat.place){locate();return}
+ dialog.close()
+ sound.scene('home')
+}
+dialog.addEventListener('cancel',e=>{e.preventDefault();close()})
 $('#close').onclick=close
 dialog.onclick=e=>{if(e.target===dialog)close()}
-dialog.onclose=()=>{if(!dialog.open)tg?.BackButton?.hide()}
+dialog.addEventListener('close',()=>{
+ if(!dialog.open&&!flat.place&&(demo||tg?.initData))locate()
+ if(!dialog.open)tg?.BackButton?.hide()
+})
 tg?.BackButton?.onClick(close)
 function save(){localStorage.setItem(key,JSON.stringify(data))}
 function move(action){
@@ -50,20 +62,26 @@ async function sync(){
  working=true
  try{
   if(!origin)await connect()
-  const response=await fetch(origin+'/play',{method:'POST',redirect:'error',headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(18000),body:JSON.stringify({auth:tg.initData,first,device:data.device,actions:data.pending.slice(0,100)})})
+  const response=await fetch(origin+'/play',{method:'POST',redirect:'error',headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(18000),body:JSON.stringify({version:3,auth:tg.initData,first,device:data.device,actions:data.pending.slice(0,100)})})
   const result=await response.json()
   if(!response.ok)throw Error()
   const pending=data.pending.filter(a=>a.seq>result.seq)
-  for(const a of pending)applyMove(result.flat,a)
+  for(const a of pending)if(a.type!=='address'||!result.flat.place)applyMove(result.flat,a)
+  if(result.cleanStart){
+   localStorage.removeItem('flat-2-'+playerKey)
+   localStorage.removeItem('flat-2-'+playerKey+'-asked')
+  }
+  const wasChoosing=!flat.place
   data={...result,device:data.device,seq:Math.max(data.seq,result.seq),pending}
   flat=data.flat;save()
   if(!drag)render()
   $('#sync').textContent=pending.length?'Сохранено на устройстве':'Синхронизировано'
   const arrival=result.arrival||(first&&query.get('visit'))
   first=false
-  if(arrival&&!dialog.open&&$('#work').hidden&&!drag)showMap(arrival)
+  if(!flat.place)visitAfterMove=arrival||visitAfterMove
+  else if(wasChoosing){close();if(arrival)showMap(arrival)}
+  else if(arrival&&!dialog.open&&$('#work').hidden&&!drag)showMap(arrival)
   else if($('#map')?.isConnected&&dialog.open&&!dialog.querySelector('.mapPanel input, .mapPanel select'))showMap()
-  else if(!flat.place&&!localStorage.getItem(key+'-asked')&&!dialog.open&&$('#work').hidden)locate()
   if(pending.length)schedule(150)
  }catch{
   origin=''
@@ -187,17 +205,15 @@ function sharing(){
  info(flat.place?formatPlace(flat.place):'Выбери дом для первой квартиры.')
  btn('Поделиться домом',invite,true)
  btn('Карта России',()=>showMap())
- btn(flat.place?'Сменить адрес':'Найти дом',locate)
 }
 function formatPlace(p){return p.city+', '+p.street+', д. '+p.house}
 function locate(){
- localStorage.setItem(key+'-asked','1')
- sheet(flat.place?'Сменить адрес':'Выбери первый дом')
+ if(flat.place)return
+ sheet('Выбери первый дом')
  info('По геолокации найдём дом рядом. Для поиска отправим округлённую точку на сервер игры и в OpenStreetMap. Адрес увидят те, кому ты дашь ссылку.')
- if(flat.place)info('После смены адреса друзьям понадобится новое приглашение.')
+ info('После подтверждения квартира навсегда закрепится по этому адресу.')
  btn('Найти по геолокации',geo,true)
  btn('Выбрать дом на карте',()=>showMap(null,true))
- btn('Позже',close)
 }
 function geo(){
  const status=el('small','Определяем местоположение…')
@@ -220,6 +236,7 @@ function geo(){
  }catch{done()}
 }
 function showMap(focus,pick=false,initial){
+ if(pick&&flat.place)return
  sheet(pick?'Выбери дом':'Карта России')
  dialog.classList.add('atlas')
  const target=el('div','');target.id='map'
@@ -269,11 +286,20 @@ function showMap(focus,pick=false,initial){
     input.value=[found?.city,found?.street,precise?found.house:''][i]||''
     return input
    })
-   btn('Подтвердить адрес',()=>{
+   btn('Выбрать этот дом',()=>{
     const [city,street,house]=fields.map(f=>f.value.trim())
     if(!city||!street||!(/\d/.test(house)))return say('Укажи город, улицу и номер дома')
-    move({type:'address',place:{city,street,house,lat:coords[0],lon:coords[1]}})
-    sharing()
+    const place={city,street,house,lat:coords[0],lon:coords[1]}
+    detail.replaceChildren()
+    el('strong',formatPlace(place),detail)
+    el('p','После заселения изменить адрес будет нельзя.',detail)
+    btn('Заселиться навсегда',()=>{
+     if(flat.place)return
+     move({type:'address',place})
+     close()
+     if(visitAfterMove)showMap(visitAfterMove)
+    },true,detail)
+    btn('Выбрать другое место',()=>showMap(null,true,coords),false,detail)
    },true,detail)
    centerOn(coords)
   }
@@ -320,5 +346,9 @@ tg?.ready();tg?.expand()
 if(tg?.isVersionAtLeast('7.7'))tg.disableVerticalSwipes()
 render()
 if(!demo&&!tg?.initData){sheet('Новоселье');btn('Играть в Telegram',()=>location.assign('https://t.me/YolochkaMagicBot'),true)}
-else if(!demo){$('#sync').textContent='Подключение…';sync()}
-else $('#sync').textContent='Демо на устройстве'
+else {
+ if(!flat.place)locate()
+ else sound.scene('home')
+ if(!demo){$('#sync').textContent='Подключение…';sync()}
+ else $('#sync').textContent='Демо на устройстве'
+}

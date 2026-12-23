@@ -20,6 +20,7 @@ function applyMove(p,a){
  const validPoint=()=>Number.isFinite(x)&&Number.isFinite(y)
  switch(a.type){
  case 'address':{
+  check(!p.place)
   const {lat,lon,city,street,house}=a.place
   check(Number.isFinite(lat)&&Math.abs(lat)<=85&&Number.isFinite(lon)&&Math.abs(lon)<=180)
   check([city,street,house].every(t=>typeof t==='string'&&t.trim()&&t.length<=100)&&/\d/.test(house))
@@ -41,7 +42,7 @@ function applyMove(p,a){
   check(id===-1||index(id,3)&&p.owned[id])
   p.tree=id
   break
- case 'city':check(index(id,cities.length));p.city=id;break
+ case 'city':check(!p.place&&index(id,cities.length));p.city=id;break
  case 'lights':check(id===-1||index(id,goods.length)&&id>=10&&p.owned[id]);p.lights=id;break
  case 'move':
   check(validPoint())
