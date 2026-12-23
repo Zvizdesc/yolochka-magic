@@ -17,7 +17,7 @@ function say(t){
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.textContent='',2600)
 }
 function sheet(t){
- map?.remove();map=null
+ dialog.classList.remove('atlas');map?.remove();map=null
  $('h2').textContent=t;body.replaceChildren()
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0;tg?.BackButton?.show()
@@ -62,7 +62,8 @@ async function sync(){
   const arrival=result.arrival||(first&&query.get('visit'))
   first=false
   if(arrival&&!dialog.open&&$('#work').hidden&&!drag)showMap(arrival)
-  else if($('#map')?.isConnected&&dialog.open)showMap()
+  else if($('#map')?.isConnected&&dialog.open&&!dialog.querySelector('.mapPanel input, .mapPanel select'))showMap()
+  else if(!flat.place&&!localStorage.getItem(key+'-asked')&&!dialog.open&&$('#work').hidden)locate()
   if(pending.length)schedule(150)
  }catch{
   origin=''
@@ -71,22 +72,18 @@ async function sync(){
  }finally{working=false}
 }
 $('#sync').onclick=sync
-function address(person){
- const n=parseInt(person.code.slice(0,8),16)
- return cities[person.city][0]+', ул. Снежная, д. '+(1+n%150)+', кв. 24'
-}
 function render(){
  const p=guest?.room||flat
  paint(p)
  $('#money').textContent=guest?'В гостях':flat.money
- $('#city').textContent=guest?address(guest):cities[flat.city][0]+'  ·  Квартира 24'
+ $('#city').textContent=guest?formatPlace(guest.place):flat.place?formatPlace(flat.place):'Квартира 24'
  $('h1').textContent=guest?guest.name:'Моя квартира'
  $('#hint').textContent=guest?'Только просмотр':flat.tree<0?'За ёлкой — в магазин. За монетами — на работу.':'Тяни ёлку за ветки, игрушку — за неё саму'
  const nav=$('nav');nav.replaceChildren()
  if(guest){
   btn('Домой',()=>{guest=null;render()},true,nav);btn('Карта',()=>showMap(),false,nav)
  }else{
-  btn('Мои вещи',inventory,false,nav);btn('Выйти',street,true,nav);btn('Друзья',sharing,false,nav)
+  btn('Мои вещи',inventory,false,nav);btn('Выйти',street,true,nav);btn('Мой дом',sharing,false,nav)
  }
 }
 let drag=null
@@ -129,11 +126,10 @@ function street(){
  btn('Леруа Мерлен',()=>shop(0),true);btn('Работа',job);btn('Карта России',()=>showMap())
 }
 function job(){
- const jobs=['Испытатель на заводе']
- sheet(jobs[Math.floor(Math.random()*jobs.length)])
- info('Держи телефон экраном вверх. Наклоняй его, чтобы увести шарик от лезвий. Красный круг предупреждает о запуске. Можно управлять и пальцем.')
- info('За 10 секунд — 27 монет. Рекорд — '+(flat.best/1000).toFixed(1)+' с.')
- btn('Начать смену',startShift,true);btn('В город',street)
+ sheet('Сложность смены')
+ info('Наклоняй телефон или веди пальцем. Уходи от лезвий и хлопков ладони. Кружки отталкивают шарик. Перед ударом появится красная зона.')
+ levels.forEach((level,i)=>btn(level.name+' · '+Math.round(level.rate*10)+' монет за 10 с',()=>startShift(i),i===1))
+ btn('В город',street)
 }
 function shop(tab){
  sheet('Леруа Мерлен')
@@ -171,55 +167,154 @@ function inventory(){
  btn('В магазин',()=>shop(0),true)
  if(data.letter)btn('Письмо для Леры',()=>{sheet('Для Леры');info(data.letter)})
 }
+function invite(){
+ if(!flat.place)return locate()
+ sheet('Поделиться домом')
+ info(formatPlace(flat.place))
+ info('Адрес показывает дом на карте. С ключами получатель ссылки сможет заглянуть внутрь.')
+ btn('Поделиться только адресом',()=>share(false))
+ btn('Поделиться адресом и ключами',()=>share(true),true)
+}
 function share(keys){
- if(!data.pass||demo)return say('Приглашения доступны после подключения в Telegram')
+ if(demo)return say('Приглашения доступны в Telegram')
+ if(!data.pass||data.pending.some(a=>a.type==='address')){sync();return say('Адрес сохраняется. Повтори через несколько секунд.')}
  const payload=keys?'key_'+data.pass:'addr_'+data.me.code
  const link='https://t.me/YolochkaMagicBot?start='+payload
- tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(keys?'Вот ключи от моей квартиры. Заходи!':'Мой игровой адрес на карте'))
+ tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(keys?'Вот ключи от моей квартиры. Заходи!':'Мой адрес на карте'))
 }
 function sharing(){
- sheet('Друзья и ключи')
- info(data.me?address({...data.me,city:flat.city}):'Мой игровой адрес')
- const select=el('select','')
- cities.forEach(([city],id)=>select.add(new Option(city,id,false,flat.city===id)))
- select.onchange=()=>{move({type:'city',id:Number(select.value)});sharing()}
- info('Адрес показывает дом на карте. С ключами любой получатель ссылки сможет заглянуть внутрь.')
- btn('Поделиться адресом',()=>share(false));btn('Дать адрес и ключи',()=>share(true),true)
+ sheet('Мой дом')
+ info(flat.place?formatPlace(flat.place):'Выбери дом для первой квартиры.')
+ btn('Поделиться домом',invite,true)
  btn('Карта России',()=>showMap())
+ btn(flat.place?'Сменить адрес':'Найти дом',locate)
 }
-function showMap(focus){
- sheet('Карта России')
+function formatPlace(p){return p.city+', '+p.street+', д. '+p.house}
+function locate(){
+ localStorage.setItem(key+'-asked','1')
+ sheet(flat.place?'Сменить адрес':'Выбери первый дом')
+ info('По геолокации найдём дом рядом. Для поиска отправим округлённую точку на сервер игры и в OpenStreetMap. Адрес увидят те, кому ты дашь ссылку.')
+ if(flat.place)info('После смены адреса друзьям понадобится новое приглашение.')
+ btn('Найти по геолокации',geo,true)
+ btn('Выбрать дом на карте',()=>showMap(null,true))
+ btn('Позже',close)
+}
+function geo(){
+ const status=el('small','Определяем местоположение…')
+ let finished=false
+ function done(lat,lon){
+  if(finished||!status.isConnected)return
+  finished=true
+  if(Number.isFinite(lat)&&Number.isFinite(lon))showMap(null,true,[lat,lon])
+  else status.textContent='Геолокация недоступна. Выбери точку на карте.'
+ }
+ setTimeout(()=>done(),17000)
+ const manager=tg?.isVersionAtLeast('8.0')&&tg.LocationManager
+ try{
+  if(manager){
+   const ask=()=>manager.isLocationAvailable?manager.getLocation(p=>done(p?.latitude,p?.longitude)):done()
+   if(manager.isInited)ask()
+   else manager.init(ask)
+  }else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>done(p.coords.latitude,p.coords.longitude),()=>done(),{enableHighAccuracy:true,timeout:14000})
+  else done()
+ }catch{done()}
+}
+function showMap(focus,pick=false,initial){
+ sheet(pick?'Выбери дом':'Карта России')
+ dialog.classList.add('atlas')
  const target=el('div','');target.id='map'
- const people=[...(data.me?[{...data.me,city:flat.city,self:true}]:[]),...data.friends]
- if(window.L){
-  map=L.map(target,{minZoom:2,maxZoom:18,attributionControl:true}).setView([61,98],2)
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map)
+ const people=[...(flat.place?[{...data.me,place:flat.place,self:true,name:'Я'}]:[]),...data.friends.filter(p=>p.place)]
+ const selected=people.find(p=>p.code===focus)||people[0]
+ const center=initial||(selected?[selected.place.lat,selected.place.lon]:null)
+ const detail=el('div','',body,'mapPanel')
+ if(!window.L){el('p','Карта не загрузилась. Открой игру ещё раз.',detail);return}
+ const view=map=L.map(target,{minZoom:2,maxZoom:19,zoomControl:false,attributionControl:true}).setView(center||[61,98],center?18:2)
+ L.control.zoom({position:'topright'}).addTo(view)
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(view)
+ view.attributionControl.setPrefix(false)
+ requestAnimationFrame(()=>view.invalidateSize())
+ function centerOn(pos,zoom=18){
+  view.invalidateSize()
+  view.setView(pos,zoom,{animate:false})
+  view.panBy([0,Math.round(detail.offsetHeight*.35)],{animate:false})
  }
- const detail=el('div','')
- function show(person){
-  const [,lat,lon]=cities[person.city],n=parseInt(person.code.slice(0,8),16)
-  const pos=[lat+(n%101-50)/1700,lon+(Math.floor(n/101)%101-50)/900]
-  const inspect=()=>{
-   detail.replaceChildren();el('strong',person.self?'Мой дом':person.name,detail);el('p',address(person),detail)
-   if(person.self||person.key)btn('Войти',()=>{guest=person.self?null:person;close();render()},true,detail)
-   else el('p','Есть адрес. Для входа нужны ключи.',detail)
-   map?.setView(pos,15)
+ if(pick){
+  let marker,number=0
+  const choose=async(lat,lon)=>{
+   const current=++number
+   marker?.remove()
+   const point=[lat,lon]
+   marker=L.circleMarker(point,{radius:10,color:'#fff',fillColor:'#c63634',fillOpacity:1,weight:3}).addTo(view)
+   detail.replaceChildren()
+   el('strong','Ищем номер дома…',detail)
+   centerOn(point)
+   let found
+   try{
+    if(!demo){
+     if(!origin)await connect()
+     const lookup={lat:+lat.toFixed(3),lon:+lon.toFixed(3)}
+     const r=await fetch(origin+'/play',{method:'POST',redirect:'error',body:JSON.stringify({lookup,auth:tg.initData}),signal:AbortSignal.timeout(14000)})
+     found=(await r.json()).place
+    }
+   }catch{}
+   if(current!==number||!dialog.open||map!==view)return
+   const precise=found?.house&&Math.hypot(found.lat-lat,(found.lon-lon)*Math.cos(lat*Math.PI/180))<.003
+   const coords=precise?[found.lat,found.lon]:point.map(v=>+v.toFixed(5))
+   marker.setLatLng(coords)
+   detail.replaceChildren()
+   el('strong',precise?'Проверь найденный дом':'Введи адрес выбранной точки',detail)
+   const fields=['Город или посёлок','Улица','Дом'].map((name,i)=>{
+    const input=el('input','',detail)
+    input.placeholder=name;input.setAttribute('aria-label',name);input.maxLength=100
+    input.value=[found?.city,found?.street,precise?found.house:''][i]||''
+    return input
+   })
+   btn('Подтвердить адрес',()=>{
+    const [city,street,house]=fields.map(f=>f.value.trim())
+    if(!city||!street||!(/\d/.test(house)))return say('Укажи город, улицу и номер дома')
+    move({type:'address',place:{city,street,house,lat:coords[0],lon:coords[1]}})
+    sharing()
+   },true,detail)
+   centerOn(coords)
   }
-  if(map){
-   const icon=el('div','',document.createDocumentFragment(),'marker')
-   const fallback=()=>el('i',person.name.replace('@','')[0].toUpperCase(),icon)
-   if(person.photo){const img=el('img','',icon);img.onerror=()=>{img.remove();icon.prepend(fallback())};img.src=person.photo}
-   else fallback()
-   el('span',person.self?'Мой дом':person.name,icon)
-   L.marker(pos,{icon:L.divIcon({html:icon,className:'pin',iconSize:[108,68],iconAnchor:[54,22]})}).addTo(map).on('click',inspect)
-  }
-  btn((person.self?'Мой дом':person.name)+' · '+cities[person.city][0],inspect)
-  if(focus===person.code)inspect()
+  el('p','Приблизь карту и коснись нужного дома.',detail)
+  const citiesList=el('select','',detail)
+  citiesList.add(new Option('Перейти к городу',''))
+  cities.forEach(([name],i)=>citiesList.add(new Option(name,i)))
+  citiesList.onchange=()=>{if(citiesList.value)centerOn(cities[citiesList.value].slice(1),14)}
+  view.on('click',e=>{
+   const {lat,lng}=e.latlng.wrap()
+   if(view.getZoom()<16){centerOn([lat,lng],Math.min(view.getZoom()+4,17));return}
+   choose(lat,lng)
+  })
+  if(initial)choose(...initial)
+  return
  }
- people.forEach(show)
- if(!data.friends.length)info('Дома друзей появятся после открытия их ссылок.')
- btn('Обновить карту',async()=>{await sync();if(dialog.open&&target.isConnected)showMap()})
- requestAnimationFrame(()=>map?.invalidateSize())
+ const strip=el('div','',detail,'strip')
+ const card=el('div','',detail,'houseCard')
+ btn('Вся Россия',()=>{card.replaceChildren();centerOn([61,98],2)},false,strip)
+ function inspect(person){
+  const pos=[person.place.lat,person.place.lon]
+  card.replaceChildren()
+  el('strong',person.self?'Мой дом':person.name,card)
+  el('p',formatPlace(person.place),card)
+  if(person.self||person.key)btn('Войти',()=>{guest=person.self?null:person;close();render()},true,card)
+  else el('small','Для входа нужны ключи от хозяина',card)
+  centerOn(pos)
+ }
+ for(const person of people){
+  const icon=el('div','',document.createDocumentFragment(),'marker')
+  const fallback=()=>el('i',person.name.replace('@','')[0]?.toUpperCase()||'Я',icon)
+  if(person.photo){const img=el('img','',icon);img.onerror=()=>{img.remove();icon.prepend(fallback())};img.src=person.photo}
+  else fallback()
+  el('span',person.self?'Мой дом':person.name,icon)
+  L.marker([person.place.lat,person.place.lon],{icon:L.divIcon({html:icon,className:'pin',iconSize:[108,68],iconAnchor:[54,22]})}).addTo(view).on('click',()=>inspect(person))
+  btn(person.self?'Мой дом':person.name,()=>inspect(person),false,strip)
+ }
+ if(!flat.place)btn('Выбрать дом',locate,true,strip)
+ btn('Обновить',()=>sync(),false,strip)
+ if(selected)requestAnimationFrame(()=>{if(map===view)inspect(selected)})
+ else el('p','Дома появятся после выбора адреса или приглашения друга.',card)
 }
 tg?.ready();tg?.expand()
 if(tg?.isVersionAtLeast('7.7'))tg.disableVerticalSwipes()

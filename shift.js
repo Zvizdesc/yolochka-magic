@@ -1,4 +1,51 @@
-async function startShift(){
+function bounceCup(ball,cup){
+ const dx=ball.x-cup.x,dy=ball.y-cup.y
+ const distance=Math.hypot(dx,dy)
+ if(distance>=cup.r+11)return
+ const nx=distance?dx/distance:1,ny=distance?dy/distance:0
+ ball.x=cup.x+nx*(cup.r+11)
+ ball.y=cup.y+ny*(cup.r+11)
+ const impulse=1.55*Math.min(0,nx*ball.vx+ny*ball.vy)
+ ball.vx-=impulse*nx
+ ball.vy-=impulse*ny
+}
+function drawObstacle(g,b,time){
+ const left=b.drop-time
+ g.save()
+ g.translate(b.x,b.y)
+ if(left>0){
+  const color=b.cup?'#ffe593':'#ff7162'
+  dot(0,0,b.r,color+'44')
+  g.strokeStyle=color;g.lineWidth=3
+  g.beginPath();g.arc(0,0,b.r,-Math.PI/2,Math.PI*2*left/b.delay-Math.PI/2);g.stroke()
+  g.globalAlpha=.6
+  const zoom=.54+.25*Math.min(1,left)
+  g.scale(zoom,zoom)
+ }
+ if(b.cup){
+  dot(3,6,32,'#071d2977')
+  dot(30,0,12,'#ffc775');dot(30,0,6,'#244753')
+  dot(0,0,31,'#b46839');dot(0,-3,30,'#ffbd67')
+  dot(0,-3,26,'#ffebc5');dot(0,-3,23,'#57332a')
+  dot(-9,-12,4,'#bc8358');dot(-2,-16,2,'#d69866')
+ }else{
+  g.rotate(-.25)
+  const k=b.r/60
+  g.scale(k,k)
+  for(const [color,d] of [['#74343b',4],['#ffb37c',0]]){
+   g.fillStyle=color
+   for(const [x,y,w,h] of [[-33,-10,71,59],[-33,-44,16,50],[-15,-58,17,68],[4,-52,16,60],[22,-38,15,51],[-49,1,25,29]]){
+    g.beginPath();g.roundRect(x,y+d,w,h,9);g.fill()
+   }
+  }
+  rect(-25,40,58,14,'#dc5551');rect(-25,40,58,4,'#ffe9b5')
+  rect(-17,10,33,3,'#d08057')
+  if(left<=0){g.strokeStyle='#ffce80';g.lineWidth=3;g.beginPath();g.arc(0,0,61-left*75,0,7);g.stroke()}
+ }
+ g.restore()
+}
+async function startShift(level=1){
+ const rules=levels[level]
  const field=$('#table'),g=field.getContext('2d')
  const sensor=tg?.isVersionAtLeast('8.0')?tg.DeviceOrientation:null
  let input=null,finger=null,active=true
@@ -22,6 +69,8 @@ async function startShift(){
  $('#work').hidden=false
  let x=180,y=250,vx=0,vy=0,time=-2.5,last=performance.now(),next=2
  const blades=[]
+ const obstacles=[]
+ let cupAt=3.6,handAt=6/rules.speed
  function spawn(){
   const target=Math.random()<.54
   const side=Math.random()<.5
@@ -44,10 +93,10 @@ async function startShift(){
   document.removeEventListener('visibilitychange',hide)
   $('#work').hidden=true
   const ms=Math.max(0,Math.floor(time*1000))
-  if(ms>0)move({type:'pay',ms})
+  if(ms>0)move({type:'pay',ms,level})
   sheet('Смена завершена')
-  info('Время на столе  ·  '+(ms/1000).toFixed(1)+' с\nЗаработок  ·  '+wage(ms)+' монет\nЛичный рекорд  ·  '+(flat.best/1000).toFixed(1)+' с')
-  btn('Ещё смена',startShift,true);btn('В город',street)
+  info(rules.name+' · '+(ms/1000).toFixed(1)+' с\nЗаработок  ·  '+wage(ms,level)+' монет\nЛичный рекорд  ·  '+(flat.best/1000).toFixed(1)+' с')
+  btn('Ещё смена',()=>startShift(level),true);btn('Сменить сложность',job);btn('В город',street)
  }
  const hide=()=>{if(document.hidden)end()}
  document.addEventListener('visibilitychange',hide)
@@ -64,11 +113,32 @@ async function startShift(){
   if(x<=11||x>=349)vx*=-.48
   if(y<=11||y>=489)vy*=-.48
   x=clamp(x,11,349);y=clamp(y,11,489)
-  if(time>=next){spawn();next=time+Math.max(1.55,3.8-time*.047)}
+  if(time>=cupAt){
+   const cup={x:82+Math.random()*196,y:82+Math.random()*336,cup:true,r:31,delay:1,drop:time+1}
+   if(obstacles.every(o=>!o.cup||Math.hypot(o.x-cup.x,o.y-cup.y)>100))obstacles.push(cup)
+   cupAt=time+(7+Math.random()*3)/rules.speed
+  }
+  if(time>=handAt){
+   obstacles.push({x:clamp(x+vx*.12,24,336),y:clamp(y+vy*.12,24,476),r:48+level*7,delay:rules.warning,drop:time+rules.warning})
+   handAt=time+(4.5+Math.random()*3)/rules.speed
+  }
+  for(let i=obstacles.length-1;i>=0;i--){
+   const o=obstacles[i],age=time-o.drop
+   if(age>(o.cup?10:.32)){obstacles.splice(i,1);continue}
+   if(age<0)continue
+   if(!o.cup){
+    if(age<.15&&Math.hypot(x-o.x,y-o.y)<o.r+7)return end()
+   }else{
+    const ball={x,y,vx,vy}
+    bounceCup(ball,o)
+    ;({x,y,vx,vy}=ball)
+   }
+  }
+  if(time>=next){spawn();next=time+Math.max(2.2,4.4-time*.038)/rules.speed}
   while(blades.length&&time-blades[0].born>8.3)blades.shift()
   for(const b of blades){
-   b.angle+=b.omega*dt
-   if(time-b.born<1.2)continue
+   b.angle+=b.omega*dt*rules.speed
+   if(time-b.born<rules.warning)continue
    b.x+=b.dx*dt;b.y+=b.dy*dt
    if(b.x<40||b.x>320)b.dx*=-1
    if(b.y<40||b.y>460)b.dy*=-1
@@ -86,7 +156,7 @@ async function startShift(){
   rect(0,0,360,500,gradient(0,0,360,500,'#346469','#14343f'))
   for(let i=10;i<360;i+=20)for(let j=10;j<500;j+=20)rect(i,j,1,1,'#ffffff3a')
   for(const b of blades){
-   const warning=time-b.born<1.2
+   const warning=time-b.born<rules.warning
    g.save();g.translate(b.x,b.y);g.rotate(b.angle)
    if(warning){dot(0,0,b.len,'#ff815533');g.strokeStyle='#ffae73';g.setLineDash([6,5]);g.stroke();g.globalAlpha=.5}
    for(let j=0;j<2;j++){
@@ -96,10 +166,11 @@ async function startShift(){
    }
    dot(0,0,9,'#172431');dot(0,0,5,'#ffc677');g.restore()
   }
+  for(const o of obstacles)drawObstacle(g,o,time)
   dot(x+3,y+5,11,'#08182277');dot(x,y,11,gradient(x-7,y-8,x+6,y+9,'#ffffff','#b0d7e8','#5f7894','#deecff'));dot(x-4,y-4,3,'white')
   if(time<0){g.textAlign='center';g.fillStyle='white';g.font='bold 34px monospace';g.fillText(Math.ceil(-time),180,195)}
   c=ctx
-  $('#clock').textContent=Math.max(time,0).toFixed(1)+' с   ·   '+wage(Math.max(0,time)*1000)+' монет'
+  $('#clock').textContent=Math.max(time,0).toFixed(1)+' с   ·   '+wage(Math.max(0,time)*1000,level)+' монет'
   $('#controls').textContent=input?'Наклоняй телефон, чтобы катить шарик':'Для управления веди пальцем по столу'
   requestAnimationFrame(frame)
  }
