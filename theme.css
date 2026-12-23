@@ -7,7 +7,7 @@ main,#work{width:min(100%,560px);margin:auto;min-height:100dvh;background:linear
 header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;width:94%}
 h1,h2,p{margin:0}h1{font-size:clamp(20px,5.9vw,30px);letter-spacing:-.7px}small,#sync{color:#b4c6df;font-size:12px}
 #money{color:#ffdc88;background:#382c3a;border:1px solid #81614d;padding:8px 13px;border-radius:20px;white-space:nowrap;font-size:17px}
-#money:before{content:'●';color:#ffba39;margin-right:6px}
+
 #room{width:min(100%,54dvh);image-rendering:pixelated;touch-action:none;border-radius:10px}
 #hint,#controls{font-size:13px;text-align:center;color:#e5d7c7;padding:0 10px}
 button,select{font:inherit;font-weight:650;cursor:pointer;color:inherit;background:#39374d;border:1px solid #ffffff20;padding:12px;border-radius:12px;min-height:46px;touch-action:manipulation}
@@ -53,3 +53,15 @@ dialog.atlas{position:fixed;inset:0;width:100vw;height:100dvh;max-height:100dvh;
 .houseCard{display:grid;gap:6px}.houseCard:empty{display:none}
 .marker i,.marker img{border-color:#ffcf74;box-shadow:0 0 0 3px #1c2039}
 #city{overflow-wrap:anywhere}
+#market{position:relative;width:min(100%,54dvh);aspect-ratio:400/520;overflow:hidden;border-radius:10px;touch-action:none;user-select:none}
+#aisle{display:flex;width:100%;height:100%;transition:transform .42s ease-in-out}
+.shelf{position:relative;flex:0 0 100%;height:100%}
+.shelf canvas,#walker{width:100%;height:100%;image-rendering:pixelated;display:block}
+#walker{position:absolute;inset:0;pointer-events:none}
+.shelf button{position:absolute;padding:0;border:none;background:transparent;min-height:0;outline-offset:-3px}
+.shelf button.picked,.shelf button:focus-visible{outline:3px solid #ffdb79;background:#ffdd701c;box-shadow:inset 0 0 18px #ffcd5244}
+#market:not([hidden])~nav button:first-child,#market:not([hidden])~nav button:last-child{font-size:17px}
+#market:not([hidden])~nav:has(button:nth-child(4)) button:is(:first-child,:last-child){font-size:25px;flex:.55;padding:0}
+#market:not([hidden])~#hint{font-size:15px;color:#ffe4ae}
+#table{border:none;border-radius:0;background:#0d1421}
+@media(prefers-reduced-motion:reduce){#aisle{transition:none}}

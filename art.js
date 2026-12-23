@@ -109,15 +109,15 @@ function buildRoom(){
 }
 function ornament(id,x,y,scale=1){
  c.save();c.translate(x,y);c.scale(scale,scale)
- const color=goods[id][2]
- if(id===7){
+ const color=goods[id].color
+ if(goods[id].model==='star'){
   c.beginPath()
   for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?6:14;c.lineTo(Math.sin(a)*r,-Math.cos(a)*r)}
   c.closePath();c.fillStyle=color;c.fill();glow(0,0,22,'#ffcc4480')
- }else if(id===8){
+ }else if(goods[id].model==='candy'){
   c.rotate(.4);for(let i=0;i<8;i++)rect(-5,9-i*3,6,3,i%2?color:'#fff5da')
   rect(-4,-13,11,4,'#fff5da');rect(4,-11,5,6,color)
- }else if(id===9){
+ }else if(goods[id].model==='bow'){
   for(let i=0;i<6;i++)for(const side of [-1,1])rect(side*(11-i*2)-1,-8+i,3,16-i*2,color)
   rect(-3,-4,6,8,'#ffba70')
  }else{
@@ -128,10 +128,10 @@ function ornament(id,x,y,scale=1){
 }
 function pine(id,lights){
  const rand=random(217+id)
- const green=goods[id][2]
+ const green=goods[id].color
  rect(-10,-52,20,51,'#583633');rect(-30,-6,60,7,'#562d25')
  for(let i=5;i>=0;i--){
-  const w=(id===2?24:29)+i*(id===1?12:15)
+  const w=(goods[id].model==='snow'?24:29)+i*(goods[id].model==='blue'?12:15)
   const top=-267+i*33
   for(let k=0;k<30;k++){
    const a=Math.round((k+1)/30*w)
@@ -145,11 +145,11 @@ function pine(id,lights){
   }
   for(let x=-w;x<w;x+=5){
    const y=top+82+Math.cos(x/10)*4+rand()*7
-   rect(x,y-8,5,12,'#12473e');rect(x,y-10,5,8,id===2?'#dcf6ef':green)
+   rect(x,y-8,5,12,'#12473e');rect(x,y-10,5,8,goods[id].model==='snow'?'#dcf6ef':green)
   }
  }
- if(lights>=10){
-  const colors=goods[lights][2]
+ if(lights>=0){
+  const colors=goods[lights].color
   for(let j=0;j<5;j++){
    const w=24+16*j
    for(let x=-w;x<=w;x+=3){
@@ -167,7 +167,7 @@ function paint(p){
  c=ctx;c.drawImage(backdrop,0,0)
  if(p.tree<0)return
  c.save();c.beginPath();c.rect(10,110,380,395);c.clip()
- c.translate(p.x,p.y);const size=goods[p.tree][3];c.scale(size,size)
+ c.translate(p.x,p.y);const size=goods[p.tree].size;c.scale(size,size)
  c.fillStyle='#28172766';c.beginPath();c.ellipse(0,0,68,9,0,0,7);c.fill()
  pine(p.tree,p.lights)
  for(const item of p.decor)ornament(item.id,item.x,item.y)
@@ -176,10 +176,10 @@ function paint(p){
 function previewItem(id){
  const icon=document.createElement('canvas')
  icon.width=100;icon.height=100;c=icon.getContext('2d')
- if(id<3){c.translate(50,94);c.scale(.32,.32);pine(id,-1)}
- else if(id<10)ornament(id,50,53,2.4)
+ if(goods[id].type==='tree'){c.translate(50,94);c.scale(.32,.32);pine(id,-1)}
+ else if(goods[id].type==='toy')ornament(id,50,53,2.4)
  else for(let j=0;j<5;j++){
-  const t=goods[id][2],color=t[j%t.length],y=40+Math.sin(j*.78)*18
+  const t=goods[id].color,color=t[j%t.length],y=40+Math.sin(j*.78)*18
   glow(14+j*18,y,19,color+'aa');dot(14+j*18,y,7,color)
  }
  c=ctx;return icon

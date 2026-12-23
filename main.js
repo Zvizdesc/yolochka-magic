@@ -19,7 +19,7 @@ function say(t){
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.textContent='',2600)
 }
 function sheet(t){
- sound.scene(t==='Леруа Мерлен'?'shop':t==='Куда пойдём?'||t==='Карта России'?'street':flat.place?'home':'quiet')
+ sound.scene(t==='Куда пойдём?'||t==='Карта России'?'street':flat.place?'home':'quiet')
  $('#close').hidden=!flat.place&&t!=='Выбери дом'
  dialog.classList.remove('atlas');map?.remove();map=null
  $('h2').textContent=t;body.replaceChildren()
@@ -36,9 +36,9 @@ $('#close').onclick=close
 dialog.onclick=e=>{if(e.target===dialog)close()}
 dialog.addEventListener('close',()=>{
  if(!dialog.open&&!flat.place&&(demo||tg?.initData))locate()
- if(!dialog.open)tg?.BackButton?.hide()
+ if(!dialog.open&&!inShop)tg?.BackButton?.hide()
 })
-tg?.BackButton?.onClick(close)
+tg?.BackButton?.onClick(()=>inShop?leaveShop():close())
 function save(){localStorage.setItem(key,JSON.stringify(data))}
 function move(action){
  applyMove(flat,action)
@@ -80,7 +80,7 @@ async function sync(){
   first=false
   if(!flat.place)visitAfterMove=arrival||visitAfterMove
   else if(wasChoosing){close();if(arrival)showMap(arrival)}
-  else if(arrival&&!dialog.open&&$('#work').hidden&&!drag)showMap(arrival)
+  else if(arrival&&!inShop&&!dialog.open&&$('#work').hidden&&!drag)showMap(arrival)
   else if($('#map')?.isConnected&&dialog.open&&!dialog.querySelector('.mapPanel input, .mapPanel select'))showMap()
   if(pending.length)schedule(150)
  }catch{
@@ -91,12 +91,13 @@ async function sync(){
 }
 $('#sync').onclick=sync
 function render(){
+ if(inShop){refreshShop();return}
  const p=guest?.room||flat
  paint(p)
- $('#money').textContent=guest?'В гостях':flat.money
+ $('#money').textContent=guest?'В гостях':rubles(flat.money)
  $('#city').textContent=guest?formatPlace(guest.place):flat.place?formatPlace(flat.place):'Квартира 24'
  $('h1').textContent=guest?guest.name:'Моя квартира'
- $('#hint').textContent=guest?'Только просмотр':flat.tree<0?'За ёлкой — в магазин. За монетами — на работу.':'Тяни ёлку за ветки, игрушку — за неё саму'
+ $('#hint').textContent=guest?'Только просмотр':flat.tree<0?'За ёлкой — в магазин. Заработай на неё на работе.':'Тяни ёлку за ветки, игрушку — за неё саму'
  const nav=$('nav');nav.replaceChildren()
  if(guest){
   btn('Домой',()=>{guest=null;render()},true,nav);btn('Карта',()=>showMap(),false,nav)
@@ -110,10 +111,10 @@ function point(e){
  return [(e.clientX-r.left)*400/r.width,(e.clientY-r.top)*520/r.height]
 }
 canvas.onpointerdown=e=>{
- if(guest||drag)return
+ if(inShop||guest||drag)return
  const [x,y]=point(e)
  if(flat.tree>=0){
-  const k=goods[flat.tree][3],dx=(x-flat.x)/k,dy=(y-flat.y)/k
+  const k=goods[flat.tree].size,dx=(x-flat.x)/k,dy=(y-flat.y)/k
   let slot=-1,best=21
   flat.decor.forEach((v,i)=>{const d=Math.hypot(v.x-dx,v.y-dy);if(d<=best){slot=i;best=d}})
   if(slot>=0||dy>=-274&&dy<=14&&Math.abs(dx)<32+(dy+274)*.33){
@@ -135,54 +136,37 @@ canvas.onpointerup=canvas.onpointercancel=()=>{
  if(!drag)return
  const d=drag;drag=null
  if(d.action)move(d.action)
- else if(d.slot>=0){sheet(goods[flat.decor[d.slot].id][0]);btn('Снять игрушку',()=>{move({type:'remove',slot:d.slot});close()})}
+ else if(d.slot>=0){sheet(goods[flat.decor[d.slot].id].name);btn('Снять игрушку',()=>{move({type:'remove',slot:d.slot});close()})}
  else inventory()
 }
 function street(){
  sheet('Куда пойдём?')
  btn('Домой',()=>{guest=null;close();render()})
- btn('Леруа Мерлен',()=>shop(0),true);btn('Работа',job);btn('Карта России',()=>showMap())
+ btn('Леруа Мерлен',enterShop,true);btn('Работа',job);btn('Карта России',()=>showMap())
 }
 function job(){
  sheet('Сложность смены')
- info('Наклоняй телефон или веди пальцем. Уходи от лезвий и хлопков ладони. Кружки отталкивают шарик. Перед ударом появится красная зона.')
- levels.forEach((level,i)=>btn(level.name+' · '+Math.round(level.rate*10)+' монет за 10 с',()=>startShift(i),i===1))
+ info('Удержи шарик на столе. За жёлтой линией он упадёт. Уходи от лезвий и хлопков ладони. Кружки отталкивают шарик.')
+ levels.forEach((level,i)=>btn(level.name+' · '+rubles(Math.round(level.rate*10))+' за 10 с',()=>startShift(i),i===1))
  btn('В город',street)
-}
-function shop(tab){
- sheet('Леруа Мерлен')
- el('strong','Баланс · '+flat.money+' монет')
- const tabs=el('div','',body,'line')
- ;['Ёлки','Игрушки','Гирлянды'].forEach((t,i)=>btn(t,()=>shop(i),i===tab,tabs))
- const grid=el('div','',body,'grid')
- goods.forEach(([name,price],id)=>{
-  if((id<3?0:id<10?1:2)!==tab)return
-  const owned=flat.owned[id]&&tab!==1
-  const b=btn('',()=>{
-   if(flat.money<price)return say('Не хватает монет · '+(price-flat.money))
-   move({type:'buy',id});shop(tab);say(name+' · в твоих вещах')
-  },false,grid)
-  b.append(previewItem(id));el('span',name,b);el('strong',owned?'Куплено':price+' монет',b);b.disabled=!!owned
- })
- btn('Мои вещи',inventory,true);btn('В город',street)
 }
 function inventory(){
  sheet('Мои вещи')
  if(!flat.owned.some(Boolean))info('После переезда здесь пока пусто.')
  const grid=el('div','',body,'grid')
- goods.forEach(([name],id)=>{
+ catalog.forEach(({name,id,type})=>{
   if(!flat.owned[id])return
-  const active=id<3?flat.tree===id:flat.lights===id
+  const active=type==='tree'?flat.tree===id:flat.lights===id
   const b=btn('',()=>{
-   if(id>=3&&flat.tree<0)return say('Сначала поставь ёлку')
-   move({type:id<3?'tree':id<10?'hang':'lights',id:active?-1:id})
+   if(type!=='tree'&&flat.tree<0)return say('Сначала поставь ёлку')
+   move({type:type==='tree'?'tree':type==='toy'?'hang':'lights',id:active?-1:id})
    close()
-   if(id>=3&&id<10)say('Перетащи игрушку с середины ёлки')
+   if(type==='toy')say('Перетащи игрушку с середины ёлки')
   },false,grid)
   b.append(previewItem(id));el('span',name,b)
-  el('strong',active?'Убрать':id<3?'Поставить':id<10?'Повесить · '+flat.owned[id]:'Включить',b)
+  el('strong',active?'Убрать':type==='tree'?'Поставить':type==='toy'?'Повесить · '+flat.owned[id]:'Включить',b)
  })
- btn('В магазин',()=>shop(0),true)
+ btn('В магазин',enterShop,true)
  if(data.letter)btn('Письмо для Леры',()=>{sheet('Для Леры');info(data.letter)})
 }
 function invite(){

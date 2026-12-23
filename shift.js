@@ -70,6 +70,8 @@ async function startShift(level=1){
  $('#work').hidden=false
  $('#controls').textContent='Наклоняй телефон'
  let x=180,y=250,vx=0,vy=0,time=-2.5,last=performance.now(),next=2
+ let fall=0
+ const edge=17
  const blades=[]
  const obstacles=[]
  let cupAt=3.6,handAt=6/rules.speed
@@ -96,14 +98,19 @@ async function startShift(level=1){
   $('#work').hidden=true
   const ms=Math.max(0,Math.floor(time*1000))
   if(ms>0)move({type:'pay',ms,level})
-  sheet('Смена завершена')
-  info(rules.name+' · '+(ms/1000).toFixed(1)+' с\nЗаработок  ·  '+wage(ms,level)+' монет\nЛичный рекорд  ·  '+(flat.best/1000).toFixed(1)+' с')
+  sheet(fall?'Шарик упал со стола':'Смена завершена')
+  info(rules.name+' · '+(ms/1000).toFixed(1)+' с\nЗаработок  ·  '+rubles(wage(ms,level))+'\nЛичный рекорд  ·  '+(flat.best/1000).toFixed(1)+' с')
   btn('Ещё смена',()=>startShift(level),true);btn('Сменить сложность',job);btn('В город',street)
  }
  const hide=()=>{if(document.hidden)end()}
  document.addEventListener('visibilitychange',hide)
  $('#finish').onclick=end
  function step(dt){
+  if(fall){
+   fall+=dt/.43
+   if(fall>=1)end()
+   return
+  }
   time+=dt
   if(time<0)return
   if(time>=3600)return end()
@@ -112,9 +119,12 @@ async function startShift(level=1){
   vx=(vx+ax*2450*dt)*Math.exp(-3.1*dt)
   vy=(vy+ay*2450*dt)*Math.exp(-3.1*dt)
   x+=vx*dt;y+=vy*dt
-  if(x<=11||x>=349)vx*=-.48
-  if(y<=11||y>=489)vy*=-.48
-  x=clamp(x,11,349);y=clamp(y,11,489)
+  if(x<edge||x>360-edge||y<edge||y>500-edge){
+   fall=.001
+   sound.roll(0)
+   tg?.HapticFeedback?.impactOccurred('medium')
+   return
+  }
   if(time>=cupAt){
    const cup={x:82+Math.random()*196,y:82+Math.random()*336,cup:true,r:31,delay:1,drop:time+1}
    if(obstacles.every(o=>!o.cup||Math.hypot(o.x-cup.x,o.y-cup.y)>100))obstacles.push(cup)
@@ -160,8 +170,13 @@ async function startShift(level=1){
   while(delta>0&&active){const dt=Math.min(.008,delta);step(dt);delta-=dt}
   if(!active)return
   c=g;g.setTransform(2,0,0,2,0,0)
-  sound.roll(Math.hypot(vx,vy))
+  if(!fall)sound.roll(Math.hypot(vx,vy))
+  rect(0,0,360,500,'#0d1421')
+  rect(edge,edge+7,360-2*edge,500-2*edge,'#563829')
+  g.save()
+  g.beginPath();g.rect(edge,edge,360-2*edge,500-2*edge);g.clip()
   rect(0,0,360,500,gradient(0,0,360,500,'#346469','#14343f'))
+  g.lineWidth=4;g.strokeStyle='#ffcb6e';g.stroke()
   for(let i=10;i<360;i+=20)for(let j=10;j<500;j+=20)rect(i,j,1,1,'#ffffff3a')
   for(const b of blades){
    const warning=time-b.born<rules.warning
@@ -175,10 +190,16 @@ async function startShift(level=1){
    dot(0,0,9,'#172431');dot(0,0,5,'#ffc677');g.restore()
   }
   for(const o of obstacles)drawObstacle(g,o,time)
-  dot(x+3,y+5,11,'#08182277');dot(x,y,11,gradient(x-7,y-8,x+6,y+9,'#ffffff','#b0d7e8','#5f7894','#deecff'));dot(x-4,y-4,3,'white')
+  g.restore()
+  g.save()
+  g.translate(x+Math.sign(vx)*fall*12,y+Math.sign(vy)*fall*10+fall*fall*15)
+  g.scale(1-fall,1-fall)
+  if(!fall)dot(3,5,11,'#08182277')
+  dot(0,0,11,gradient(-7,-8,6,9,'#ffffff','#b0d7e8','#5f7894','#deecff'));dot(-4,-4,3,'white')
+  g.restore()
   if(time<0){g.textAlign='center';g.fillStyle='white';g.font='bold 34px monospace';g.fillText(Math.ceil(-time),180,195)}
   c=ctx
-  $('#clock').textContent=Math.max(time,0).toFixed(1)+' с   ·   '+wage(Math.max(0,time)*1000,level)+' монет'
+  $('#clock').textContent=Math.max(time,0).toFixed(1)+' с   ·   '+rubles(wage(Math.max(0,time)*1000,level))
   requestAnimationFrame(frame)
  }
  requestAnimationFrame(frame)
