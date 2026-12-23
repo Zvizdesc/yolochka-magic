@@ -100,9 +100,9 @@ function render(){
  $('#hint').textContent=guest?'Только просмотр':flat.tree<0?'За ёлкой — в магазин. Заработай на неё на работе.':'Тяни ёлку за ветки, игрушку — за неё саму'
  const nav=$('nav');nav.replaceChildren()
  if(guest){
-  btn('Домой',()=>{guest=null;render()},true,nav);btn('Карта',()=>showMap(),false,nav)
+  btn('Домой',()=>{guest=null;render()},false,nav);btn('Карта',()=>showMap(),false,nav)
  }else{
-  btn('Мои вещи',inventory,false,nav);btn('Выйти',street,true,nav);btn('Мой дом',sharing,false,nav)
+  btn('Мои вещи',inventory,false,nav);btn('Выйти',street,false,nav);btn('Мой дом',sharing,false,nav)
  }
 }
 let drag=null
@@ -142,12 +142,12 @@ canvas.onpointerup=canvas.onpointercancel=()=>{
 function street(){
  sheet('Куда пойдём?')
  btn('Домой',()=>{guest=null;close();render()})
- btn('Леруа Мерлен',enterShop,true);btn('Работа',job);btn('Карта России',()=>showMap())
+ btn('Леруа Мерлен',enterShop);btn('Работа',job);btn('Карта России',()=>showMap())
 }
 function job(){
  sheet('Сложность смены')
  info('Удержи шарик на столе. За жёлтой линией он упадёт. Уходи от лезвий и хлопков ладони. Кружки отталкивают шарик.')
- levels.forEach((level,i)=>btn(level.name+' · '+rubles(Math.round(level.rate*10))+' за 10 с',()=>startShift(i),i===1))
+ levels.forEach((level,i)=>btn(level.name+' · '+rubles(Math.round(level.rate*10))+' за 10 с',()=>startShift(i)))
  btn('В город',street)
 }
 function inventory(){
@@ -166,7 +166,7 @@ function inventory(){
   b.append(previewItem(id));el('span',name,b)
   el('strong',active?'Убрать':type==='tree'?'Поставить':type==='toy'?'Повесить · '+flat.owned[id]:'Включить',b)
  })
- btn('В магазин',enterShop,true)
+ btn('В магазин',enterShop)
  if(data.letter)btn('Письмо для Леры',()=>{sheet('Для Леры');info(data.letter)})
 }
 function invite(){
@@ -175,7 +175,7 @@ function invite(){
  info(formatPlace(flat.place))
  info('Адрес показывает дом на карте. С ключами получатель ссылки сможет заглянуть внутрь.')
  btn('Поделиться только адресом',()=>share(false))
- btn('Поделиться адресом и ключами',()=>share(true),true)
+ btn('Поделиться адресом и ключами',()=>share(true))
 }
 function share(keys){
  if(demo)return say('Приглашения доступны в Telegram')
@@ -187,7 +187,7 @@ function share(keys){
 function sharing(){
  sheet('Мой дом')
  info(flat.place?formatPlace(flat.place):'Выбери дом для первой квартиры.')
- btn('Поделиться домом',invite,true)
+ btn('Поделиться домом',invite)
  btn('Карта России',()=>showMap())
 }
 function formatPlace(p){return p.city+', '+p.street+', д. '+p.house}
@@ -196,7 +196,7 @@ function locate(){
  sheet('Выбери первый дом')
  info('По геолокации найдём дом рядом. Для поиска отправим округлённую точку на сервер игры и в OpenStreetMap. Адрес увидят те, кому ты дашь ссылку.')
  info('После подтверждения квартира навсегда закрепится по этому адресу.')
- btn('Найти по геолокации',geo,true)
+ btn('Найти по геолокации',geo)
  btn('Выбрать дом на карте',()=>showMap(null,true))
 }
 function geo(){
@@ -321,7 +321,7 @@ function showMap(focus,pick=false,initial){
   L.marker([person.place.lat,person.place.lon],{icon:L.divIcon({html:icon,className:'pin',iconSize:[108,68],iconAnchor:[54,22]})}).addTo(view).on('click',()=>inspect(person))
   btn(person.self?'Мой дом':person.name,()=>inspect(person),false,strip)
  }
- if(!flat.place)btn('Выбрать дом',locate,true,strip)
+ if(!flat.place)btn('Выбрать дом',locate,false,strip)
  btn('Обновить',()=>sync(),false,strip)
  if(selected)requestAnimationFrame(()=>{if(map===view)inspect(selected)})
  else el('p','Дома появятся после выбора адреса или приглашения друга.',card)

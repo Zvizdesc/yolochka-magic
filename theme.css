@@ -65,3 +65,6 @@ dialog.atlas{position:fixed;inset:0;width:100vw;height:100dvh;max-height:100dvh;
 #market:not([hidden])~#hint{font-size:15px;color:#ffe4ae}
 #table{border:none;border-radius:0;background:#0d1421}
 @media(prefers-reduced-motion:reduce){#aisle{transition:none}}
+
+.shelf svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;font-family:Arial,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
+#market:not([hidden])~nav:has(button:nth-child(4)) button:disabled{opacity:1;color:#34233166;cursor:default;box-shadow:none}

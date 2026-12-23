@@ -100,7 +100,7 @@ async function startShift(level=1){
   if(ms>0)move({type:'pay',ms,level})
   sheet(fall?'Шарик упал со стола':'Смена завершена')
   info(rules.name+' · '+(ms/1000).toFixed(1)+' с\nЗаработок  ·  '+rubles(wage(ms,level))+'\nЛичный рекорд  ·  '+(flat.best/1000).toFixed(1)+' с')
-  btn('Ещё смена',()=>startShift(level),true);btn('Сменить сложность',job);btn('В город',street)
+  btn('Ещё смена',()=>startShift(level));btn('Сменить сложность',job);btn('В город',street)
  }
  const hide=()=>{if(document.hidden)end()}
  document.addEventListener('visibilitychange',hide)

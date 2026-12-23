@@ -25,9 +25,32 @@ function arrangeStock(items,now=Date.now()){
  }
  return result
 }
-function shopText(text,x,y,size,color){
- c.font='bold '+size+'px Arial';c.fillStyle=color;c.textAlign='center'
- c.fillText(text,x,y,310)
+function shelfLabels(page,index,targets){
+ const ns='http://www.w3.org/2000/svg'
+ const svg=document.createElementNS(ns,'svg')
+ svg.setAttribute('viewBox','0 0 400 520')
+ svg.setAttribute('aria-hidden','true')
+ const measure=document.createElement('canvas').getContext('2d')
+ function label(value,x,y,size,width,color){
+  const node=document.createElementNS(ns,'text')
+  measure.font='bold '+size+'px Arial'
+  const fit=Math.min(1,width/measure.measureText(value).width)
+  node.setAttribute('font-size',size*fit)
+  node.setAttribute('x',x)
+  node.setAttribute('y',y)
+  node.setAttribute('fill',color)
+  node.textContent=value
+  svg.append(node)
+ }
+ label(String(index+1).padStart(2,'0'),109.5,88,23,36,'#165635')
+ const words=page.label.trim().split(/\s+/)
+ if(page.label.length>12 && words.length>1){
+  const split=Math.ceil(words.length/2)
+  label(words.slice(0,split).join(' '),220,78,17,168,'#fff')
+  label(words.slice(split).join(' '),220,96,17,168,'#fff')
+ }else label(page.label,220,88,21,168,'#fff')
+ for(const {item,x,y,h} of targets)label(rubles(item.price),x,y+h-10,17,62,'#31212a')
+ return svg
 }
 function crate(x,y,w,h){
  rect(x,y,w,h,'#815234');rect(x+2,y+2,w-4,h-4,'#bc8351')
@@ -60,13 +83,10 @@ function shopInterior(page,index){
  }
  rect(0,120,400,14,'#dc6231');rect(0,120,400,3,'#ffae55')
  for(const x of [122,278])rect(x,19,3,63,'#0d1f24')
- rect(83,62,234,54,'#113137');rect(86,64,228,48,'#29854f')
+ rect(83,62,234,54,'#113137');rect(86,64,228,48,'#207344')
  rect(86,64,228,3,'#74c47c');rect(86,108,228,4,'#125738')
  rect(90,68,39,39,'#ecf0c6')
- shopText(String(index+1).padStart(2,'0'),109,95,20,'#1b613d')
- c.save();c.translate(220,94);c.font='bold 19px Arial'
- c.scale(Math.min(1,157/c.measureText(page.label).width),1)
- shopText(page.label,0,0,19,'#fffbe0');c.restore()
+
  rect(20,134,361,242,gradient(0,134,0,375,'#17292d99','#eabe6b39','#182c31bb'))
  for(let x=20;x<382;x+=12){
   const y=135+Math.sin((x-20)*Math.PI/120)*12
@@ -96,7 +116,7 @@ function drawStock(page,index){
  shopInterior(page,index)
  const targets=[]
  page.items.forEach((item,i)=>{
-  const {id,type,price}=item
+  const {id,type}=item
   const x=type==='toy'?62+i%4*92:80+i*120
   const y=type==='toy'&&i<4?246:364
   if(type==='tree'){
@@ -124,8 +144,7 @@ function drawStock(page,index){
     dot(x+j*32,346,8,item.color[0])
    }
   }
-  rect(x-29,y-1,58,24,'#633b2a');rect(x-28,y,56,21,'#ffdd78')
-  shopText(rubles(price),x,y+16,14,'#382329')
+  rect(x-36,y-1,72,25,'#633b2a');rect(x-35,y,70,22,'#ffe294')
   const h=type==='toy'?104:223
   targets.push({item,x,y:y+21-h,w:type==='toy'?86:112,h})
  })
@@ -136,7 +155,7 @@ function displayBay(index){
  const page=aisles[index]
  const shelf=el('div','',aisle,'shelf')
  const {canvas,targets}=drawStock(page,index)
- shelf.append(canvas)
+ shelf.append(canvas,shelfLabels(page,index,targets))
  for(const {item,x,y,w,h} of targets){
   const hit=btn('',()=>{
    if(bay!==index||swiping)return
@@ -214,7 +233,7 @@ function refreshShop(){
   buy.style.flex='2'
  }else{
   hint.textContent=aisles.length?'Коснись товара · Листай зал в стороны':'Отделы закрыты'
-  btn('‹',()=>goToBay(bay-1),false,nav).disabled=bay===0
+  btn('‹',()=>goToBay(bay-1),true,nav).disabled=bay===0
   btn('Выйти',leaveShop,false,nav)
   btn('Домой',()=>leaveShop(true),false,nav)
   btn('›',()=>goToBay(bay+1),true,nav).disabled=bay>=aisles.length-1
