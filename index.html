@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Новогодняя ёлочка</title>
+<link rel="stylesheet" href="theme.css">
+<script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+</head>
+<body>
+<main>
+<section id="scene">
+<canvas id="garland" width="1024" height="1536"></canvas>
+<div id="branches"></div><div id="snow"></div>
+<header><button id="mail" aria-label="Почта"></button>
+<div><h1>Моя ёлочка</h1><div id="sub"></div></div>
+<button id="share" aria-label="Поделиться"></button></header>
+<button id="boxes" aria-label="Подарки под ёлкой"></button>
+<button id="fox" aria-label="Лисёнок"></button>
+</section>
+<nav></nav>
+</main>
+<dialog><div class="sheet"><button id="close" aria-label="Закрыть">×</button><h2></h2><div id="body"></div></div></dialog>
+<div id="toast" role="status"></div>
+<script src="game.js"></script>
+<script src="main.js"></script>
+</body></html>
