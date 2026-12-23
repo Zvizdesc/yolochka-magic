@@ -106,6 +106,7 @@ function demoTurn(request){
 async function turn(act,params={},after=closeSheet){
   if(busy)return
   busy=true
+  const waiting=setTimeout(()=>toast(act==='view'?'Загружаем ёлочку…':'Сохраняем…'),350)
   try{
     const req={act,auth:tg?.initData,rev:state?.me.rev,code:state?.guest?.code,
       nonce:crypto.randomUUID(),...params}
@@ -117,15 +118,19 @@ async function turn(act,params={},after=closeSheet){
       result=await response.json()
       if(result.error)throw Error(result.error)
     }
+    clearTimeout(waiting)
+    if(['Загружаем ёлочку…','Сохраняем…'].includes($('#toast').textContent))$('#toast').className=''
     state=result
     draw()
     if(act!=='view')tg?.HapticFeedback?.selectionChanged()
     after(result)
   }catch(error){
+    clearTimeout(waiting)
+    $('#toast').className=''
     sheet('Снежная заминка')
     info(/^[А-ЯЁ]/.test(error.message)?error.message:'Проверь интернет и обнови ёлку.')
     button('Обновить',()=>turn('view',params.code?{code:params.code}:{}),'primary')
-  }finally{busy=false}
+  }finally{clearTimeout(waiting);busy=false}
 }
 function toy(i){
   if(i<0)return el('span','+')
@@ -134,8 +139,12 @@ function toy(i){
   ball.style.setProperty('--tone',toys[i][1])
   return ball
 }
+let lastLights
 function lights(mode){
+  if(mode===lastLights)return
+  lastLights=mode
   const ctx=$('#garland').getContext('2d')
+  ctx.setTransform(.5,0,0,.5,0,0)
   ctx.clearRect(0,0,1024,1536)
   if(mode===3)return
   const colors=[['#ffbf43','#ffe291'],['#ff4959','#f9ca4c','#65edff','#b98aff'],['#6fceff','#f4faff']][mode]
@@ -206,11 +215,11 @@ function draw(){
     else tab('friends','Друзья',friends)
   }else{
     tab('ornament','Нарядить',decorate)
-    tab('gift','Подарки',()=>turn('view',{},gifts),3-me.opened.length)
-    tab('friends','Друзья',()=>turn('view',{},friends))
-    tab('cup','Конкурс',()=>turn('view',{},contest))
+    tab('gift','Подарки',gifts,3-me.opened.length)
+    tab('friends','Друзья',friends)
+    tab('cup','Конкурс',contest)
   }
-  $('#boxes').onclick=guest?()=>choose(null,true):()=>turn('view',{},gifts)
+  $('#boxes').onclick=guest?()=>choose(null,true):gifts
   $('#fox').onclick=()=>toast(['Лисёнок нашёл мандаринку! 🍊','Фыр-фыр! С Новым годом!','Лисёнок ловит снежинки ❄️'][Math.floor(Math.random()*3)])
 }
 function home(){turn('view',{code:''})}
@@ -289,6 +298,7 @@ function gifts(){
   }
   info('Новые подарки появятся в 00:00 по Москве.')
   button('Мои игрушки',()=>choose(null))
+  button('Обновить подарки',()=>turn('view',{},gifts))
 }
 function selectPrize(item){
   toast('Коснись нужной ветки')
@@ -315,6 +325,7 @@ function friends(){
   button('Поделиться своей ёлкой',share,'primary')
   info('Здесь появятся ёлки, на которых ты побываешь.')
   list(state.friends)
+  button('Обновить список',()=>turn('view',{},friends))
 }
 function contest(){
   sheet('Самая красивая ёлка')
@@ -322,6 +333,7 @@ function contest(){
   button(state.me.public?'Выйти из конкурса':'Участвовать',()=>turn('join',{},contest),state.me.public?'':'primary')
   if(!state.board.length)info('Пока нет участников. Твоя ёлка может стать первой!')
   list(state.board,true)
+  button('Обновить рейтинг',()=>turn('view',{},contest))
 }
 function vote(){
   if(state.guest.voted)return toast('Твой голос уже учтён')
@@ -347,7 +359,7 @@ function inbox(){
     }
   })
 }
-for(let n=0;n<56;n++){
+for(let n=0;n<28;n++){
   const flake=el('i')
   const size=1+Math.random()*3
   Object.assign(flake.style,{left:Math.random()*100+'%',height:size+'px',width:size+'px',opacity:.25+Math.random()*.6,
@@ -359,9 +371,11 @@ tg?.expand()
 if(tg?.isVersionAtLeast('6.1'))tg.setHeaderColor('#161b43')
 if(tg?.isVersionAtLeast('7.7'))tg.disableVerticalSwipes()
 async function startGame(){
+  $('#sub').textContent='Подключаемся…'
   try{
     if(await connectGame())await turn('view',{first:true,code:new URLSearchParams(location.search).get('visit')||''})
   }catch{
+    $('#sub').textContent='Нет связи с сервером'
     sheet('Ёлочка пока недоступна')
     info('Если сервер перезапустился, зайди через «Играть» в меню бота или отправь /start.')
     button('Попробовать снова',()=>{closeSheet();startGame()},'primary')

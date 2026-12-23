@@ -25,7 +25,7 @@ svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke
 .ball{display:inline-block;position:relative;width:1em;height:1em;border-radius:50%;background:radial-gradient(ellipse at 29% 21%,#fff 0%,#fffc 6%,transparent 18%),radial-gradient(circle at 38% 30%,#fff4,transparent 45%,#30032666 75%,#ffe8b766 89%),var(--tone);box-shadow:inset 0 0 0 1px #fff5,inset 0 -2px 3px #faac7066}
 .ball:before{content:"";position:absolute;left:36%;width:28%;height:17%;top:-12%;border-radius:35% 35% 0 0;background:linear-gradient(90deg,#bd7630,#ffefae,#b4712b)}
 .ball:after{content:"✧";font-size:.53em;position:absolute;top:18%;left:33%;color:#fffacf}
-.crown{width:16%;font-size:14cqw;filter:drop-shadow(0 0 8px #ffc054) drop-shadow(0 0 15px #ffa735);animation:shine 3s ease-in-out infinite alternate}
+.crown{width:16%;font-size:14cqw;filter:drop-shadow(0 0 8px #ffc054) drop-shadow(0 0 12px #ffa735)}
 @keyframes shine{to{filter:drop-shadow(0 0 3px #fff2aa) drop-shadow(0 0 7px #ffae00)}}
 #boxes,#fox{position:absolute;bottom:4%;width:26%;height:14%;right:6%}
 #fox{left:1%}
