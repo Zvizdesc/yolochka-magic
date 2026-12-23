@@ -67,6 +67,7 @@ async function startShift(level=1){
  }catch{}
  close()
  $('#work').hidden=false
+ $('#controls').textContent='Наклоняй телефон'
  let x=180,y=250,vx=0,vy=0,time=-2.5,last=performance.now(),next=2
  const blades=[]
  const obstacles=[]
@@ -171,7 +172,6 @@ async function startShift(level=1){
   if(time<0){g.textAlign='center';g.fillStyle='white';g.font='bold 34px monospace';g.fillText(Math.ceil(-time),180,195)}
   c=ctx
   $('#clock').textContent=Math.max(time,0).toFixed(1)+' с   ·   '+wage(Math.max(0,time)*1000,level)+' монет'
-  $('#controls').textContent=input?'Наклоняй телефон, чтобы катить шарик':'Для управления веди пальцем по столу'
   requestAnimationFrame(frame)
  }
  requestAnimationFrame(frame)
