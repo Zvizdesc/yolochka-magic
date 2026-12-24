@@ -5,8 +5,9 @@ const playerKey=demo?'demo':tg?.initDataUnsafe?.user?.id||'local'
 const key='flat-3-'+playerKey
 const query=new URLSearchParams(location.search)
 let data=JSON.parse(localStorage.getItem(key)||'null')||{flat:newFlat(),device:crypto.randomUUID(),seq:0,pending:[],friends:[]}
+let focusCode,needsRefresh=false,failures=0
 let flat=data.flat,guest=null,origin='',timer,toastTimer,working=false,first=true,map
-let visitAfterMove,eyesInvite=query.get('eyes')
+let visitAfterMove=data.waitingVisit,eyesInvite=query.get('eyes')
 function el(tag,text,parent=body,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
 }
@@ -60,11 +61,12 @@ async function connect(){
  origin=url
 }
 async function sync(){
- if(working||demo||!tg?.initData)return
+ if(demo||!tg?.initData)return
+ if(working){needsRefresh=true;return}
  working=true
  try{
   if(!origin)await connect()
-  const response=await fetch(origin+'/play',{method:'POST',redirect:'error',headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(18000),body:JSON.stringify({version:3,auth:tg.initData,first,device:data.device,actions:data.pending.slice(0,100)})})
+  const response=await fetch(origin+'/play',{method:'POST',redirect:'error',headers:{'Content-Type':'text/plain'},signal:AbortSignal.timeout(18000),body:JSON.stringify({version:3,auth:tg.initData,first,ackArrival:data.seenInvite,device:data.device,actions:data.pending.slice(0,100)})})
   const result=await response.json()
   if(!response.ok)throw Error()
   const pending=data.pending.filter(a=>a.seq>result.seq)
@@ -74,16 +76,19 @@ async function sync(){
    localStorage.removeItem('flat-2-'+playerKey+'-asked')
   }
   const wasChoosing=!flat.place
-  data={...result,device:data.device,seq:Math.max(data.seq,result.seq),pending}
+  const arrival=(!result.arrivalId||result.arrivalId!==data.seenInvite?result.arrival:null)||(first&&query.get('visit'))
+  failures=0
+  data={...result,waitingVisit:arrival||data.waitingVisit,seenInvite:result.arrivalId||data.seenInvite,device:data.device,seq:Math.max(data.seq,result.seq),pending}
   flat=data.flat;save()
   if(!drag)render()
   $('#sync').textContent=pending.length?'Сохранено на устройстве':'Синхронизировано'
-  const arrival=result.arrival||(first&&query.get('visit'))
+  visitAfterMove=data.waitingVisit
   first=false
-  if(!flat.place)visitAfterMove=arrival||visitAfterMove
-  else if(wasChoosing){close();if(arrival)showMap(arrival)}
-  else if(arrival&&!inShop&&!dialog.open&&$('#work').hidden&&!drag)showMap(arrival)
-  else if($('#map')?.isConnected&&dialog.open&&!dialog.querySelector('.mapPanel input, .mapPanel select'))showMap()
+  if(wasChoosing&&flat.place)close()
+  if(visitAfterMove&&flat.place&&!inShop&&!match&&(!dialog.open||dialog.classList.contains('atlas'))&&$('#work').hidden&&!drag){
+   const code=visitAfterMove;showMap(code);visitAfterMove=data.waitingVisit=null;save()
+  }
+  else if(!focusCode&&$('#map')?.isConnected&&dialog.open&&!dialog.querySelector('.mapPanel input, .mapPanel select'))showMap()
   if(eyesInvite&&flat.place&&!pending.length&&!match&&!inShop&&$('#work').hidden){
    const code=eyesInvite;eyesInvite=null;openEyes(code)
   }
@@ -91,10 +96,18 @@ async function sync(){
  }catch{
   origin=''
   $('#sync').textContent='Нет связи · повторить подключение'
-  schedule(20000)
- }finally{working=false}
+  failures++
+  if(failures>=3)$('#sync').textContent='Нет связи · открой «Играть» заново в чате'
+  schedule(Math.min(60000,2000*2**Math.min(failures-1,5)))
+ }finally{working=false;if(needsRefresh){needsRefresh=false;schedule(250)}}
 }
 $('#sync').onclick=sync
+function resumeSync(){
+ if(!demo&&!document.hidden&&!match&&tg?.initData)schedule(350)
+}
+window.addEventListener('online',resumeSync)
+document.addEventListener('visibilitychange',resumeSync)
+tg?.onEvent?.('activated',resumeSync)
 function render(){
  if(inShop){refreshShop();return}
  const p=guest?.room||flat
@@ -247,6 +260,7 @@ function geo(){
  }catch{done()}
 }
 function showMap(focus,pick=false,initial){
+ focusCode=focus
  if(pick&&flat.place)return
  sheet(pick?'Выбери дом':'Карта России')
  dialog.classList.add('atlas')
@@ -310,7 +324,7 @@ function showMap(focus,pick=false,initial){
      if(flat.place)return
      move({type:'address',place})
      close()
-     if(visitAfterMove)showMap(visitAfterMove)
+     if(visitAfterMove){showMap(visitAfterMove);visitAfterMove=data.waitingVisit=null;save()}
     },true,detail)
     btn('Выбрать другое место',()=>showMap(null,true,coords),false,detail)
     },place,()=>choose(...coords))
