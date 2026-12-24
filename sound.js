@@ -2,7 +2,7 @@ const sound=(()=>{
  let ctx,master,current='quiet',muted=localStorage.getItem('muted')==='1'
  let inactive=false,started=false
  const buffers={},loops={},pending=new Set(),effects=new Set()
- const mixes={home:{home:1.55},street:{home:2},shop:{shop:.85},job:{job:.29,roll:0},quiet:{}}
+ const mixes={eyes:{},home:{home:1.55},street:{home:2},shop:{shop:.85},job:{job:.29,roll:0},quiet:{}}
  const button=document.querySelector('#audio')
  const visible=()=>!document.hidden&&!inactive
  function label(){
@@ -28,7 +28,7 @@ const sound=(()=>{
   if(buffers[name]||pending.has(name))return
   pending.add(name)
   try{
-   const r=await fetch(window.audioFiles?.[name]||name+'.mp3',{signal:AbortSignal.timeout(15000)})
+   const r=await fetch(window.audioFiles?.[name]||name+(['win','loss'].includes(name)?'.wav':'.mp3'),{signal:AbortSignal.timeout(15000)})
    if(!r.ok)throw Error('HTTP '+r.status)
    const buf=await ctx.decodeAudioData(await r.arrayBuffer())
    buffers[name]=name==='home'?soften(buf):buf
@@ -53,6 +53,7 @@ const sound=(()=>{
   if(ctx.state!=='running')ctx.resume().catch(()=>label())
   for(const name of Object.keys(mixes[current]))load(name)
   if(current==='home'){load('party');load('creak')}
+  if(current==='eyes'){load('win');load('loss')}
   if(current==='job'){load('slap');load('blade');load('fx')}
   update()
  }

@@ -6,7 +6,7 @@ const key='flat-3-'+playerKey
 const query=new URLSearchParams(location.search)
 let data=JSON.parse(localStorage.getItem(key)||'null')||{flat:newFlat(),device:crypto.randomUUID(),seq:0,pending:[],friends:[]}
 let flat=data.flat,guest=null,origin='',timer,toastTimer,working=false,first=true,map
-let visitAfterMove
+let visitAfterMove,eyesInvite=query.get('eyes')
 function el(tag,text,parent=body,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
 }
@@ -19,6 +19,7 @@ function say(t){
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.textContent='',2600)
 }
 function sheet(t){
+ exitEyes()
  sound.scene(t==='Куда пойдём?'||t==='Карта России'?'street':flat.place?'home':'quiet')
  $('#close').hidden=!flat.place&&t!=='Выбери дом'
  dialog.classList.remove('atlas');map?.remove();map=null
@@ -27,6 +28,7 @@ function sheet(t){
  dialog.scrollTop=0;tg?.BackButton?.show()
 }
 function close(){
+ exitEyes()
  if(!flat.place){locate();return}
  dialog.close()
  sound.scene('home')
@@ -82,6 +84,9 @@ async function sync(){
   else if(wasChoosing){close();if(arrival)showMap(arrival)}
   else if(arrival&&!inShop&&!dialog.open&&$('#work').hidden&&!drag)showMap(arrival)
   else if($('#map')?.isConnected&&dialog.open&&!dialog.querySelector('.mapPanel input, .mapPanel select'))showMap()
+  if(eyesInvite&&flat.place&&!pending.length&&!match&&!inShop&&$('#work').hidden){
+   const code=eyesInvite;eyesInvite=null;openEyes(code)
+  }
   if(pending.length)schedule(150)
  }catch{
   origin=''
@@ -142,7 +147,7 @@ canvas.onpointerup=canvas.onpointercancel=()=>{
 function street(){
  sheet('Куда пойдём?')
  btn('Домой',()=>{guest=null;close();render()})
- btn('Леруа Мерлен',enterShop);btn('Работа',job);btn('Карта России',()=>showMap())
+ btn('Леруа Мерлен',enterShop);btn('Работа',job);btn('Поспорить',disputes);btn('Карта России',()=>showMap())
 }
 function job(){
  sheet('Сложность смены')

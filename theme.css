@@ -68,3 +68,19 @@ dialog.atlas{position:fixed;inset:0;width:100vw;height:100dvh;max-height:100dvh;
 
 .shelf svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;font-family:Arial,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
 #market:not([hidden])~nav:has(button:nth-child(4)) button:disabled{opacity:1;color:#34233166;cursor:default;box-shadow:none}
+dialog.eyes{margin:auto;width:min(94%,440px);border-radius:24px}
+.eyes section{border-radius:24px;background:linear-gradient(165deg,#213454,#211e38 65%);padding:20px}
+.eyes article{text-align:center;gap:14px}
+.eyes h3{margin:0;font-size:23px;overflow-wrap:anywhere}
+.eyes small:empty{display:none}
+.eyes small{color:#ffbc9b;font-size:14px}
+.stakes{display:grid;gap:12px}
+.betrow{display:flex;gap:10px}
+.betrow input{min-width:0;width:45%;background:#15172a;border:1px solid #7787a7;border-radius:12px;text-align:center;color:#fff4dc;font:bold 20px system-ui}
+.betrow button{flex:1}
+.gaze{display:flex;justify-content:center;align-items:center;gap:10px;min-height:clamp(100px,24vh,200px);background:radial-gradient(ellipse,#47648980,transparent 70%)}
+.gaze i{width:26%;aspect-ratio:1.04;background:radial-gradient(circle at 54% 26%,#fff 0 7%,transparent 8%),radial-gradient(circle at 50% 40%,#142139 0 23%,#569e99 24% 34%,#1a3942 35% 39%,#fffbdf 40%);border-radius:52% 52% 48% 48%;border:4px solid #121d36;box-shadow:0 6px #10172b,inset 0 -7px #d8d6ca;transition:transform .18s}
+.gaze.live i{transform:translateY(-8px);box-shadow:0 6px #10172b,0 0 30px #67ecca42}
+.gaze.loss i,.gaze.warn i{transform:scaleY(.13);background:#ffa393}
+.gaze.win i{transform:scaleY(.6);box-shadow:0 -16px #ffcf74}
+@media(max-height:540px){.gaze{min-height:50px}.gaze i{width:15%}}
