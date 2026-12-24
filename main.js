@@ -100,7 +100,7 @@ function render(){
  const p=guest?.room||flat
  paint(p)
  $('#money').textContent=guest?'В гостях':rubles(flat.money)
- $('#city').textContent=guest?formatPlace(guest.place):flat.place?formatPlace(flat.place):'Квартира 24'
+ $('#city').textContent=guest?formatPlace(guest.place):flat.place?formatPlace(flat.place):'Новоселье'
  $('h1').textContent=guest?guest.name:'Моя квартира'
  $('#hint').textContent=guest?'Только просмотр':flat.tree<0?'За ёлкой — в магазин. Заработай на неё на работе.':'Тяни ёлку за ветки, игрушку — за неё саму'
  const nav=$('nav');nav.replaceChildren()
@@ -115,9 +115,20 @@ function point(e){
  const r=canvas.getBoundingClientRect()
  return [(e.clientX-r.left)*400/r.width,(e.clientY-r.top)*520/r.height]
 }
+canvas.onclick=e=>{
+ if(!guest)return
+ const [x,y]=point(e),r=guest.room,k=goods[r.tree]?.size
+ if(k&&r.picture&&r.decor.some(o=>o.id===13&&Math.abs((x-r.x)/k-o.x)<27&&Math.abs((y-r.y)/k-o.y)<23))showPicture(r.picture)
+}
 canvas.onpointerdown=e=>{
- if(inShop||guest||drag)return
+ if(inShop||drag)return
  const [x,y]=point(e)
+ if(guest)return
+ const hit=roomOrder(flat).reverse().find(o=>Math.abs(x-o.x)<goods[o.id].w/2+3&&y>=o.y-goods[o.id].h&&y<=o.y+5)
+ if(hit){
+  drag={f:true,slot:flat.furniture.indexOf(hit),x,y,k:1,start:{...hit}}
+  canvas.setPointerCapture(e.pointerId);return
+ }
  if(flat.tree>=0){
   const k=goods[flat.tree].size,dx=(x-flat.x)/k,dy=(y-flat.y)/k
   let slot=-1,best=21
@@ -133,14 +144,16 @@ canvas.onpointermove=e=>{
  if(!drag)return
  const [x,y]=point(e),d=drag,k=d.slot<0?1:d.k
  if(Math.hypot(x-d.x,y-d.y)<2&&!d.action)return
- d.action={type:d.slot<0?'move':'drag',slot:d.slot,x:d.start.x+(x-d.x)/k,y:d.start.y+(y-d.y)/k}
- const temp={...flat,decor:flat.decor.map(i=>({...i}))}
+ d.action={type:d.f?'furnish':d.slot<0?'move':'drag',slot:d.slot,x:d.start.x+(x-d.x)/k,y:d.start.y+(y-d.y)/k}
+ const temp={...flat,furniture:(flat.furniture||[]).map(o=>({...o})),decor:flat.decor.map(i=>({...i}))}
  applyMove(temp,d.action);paint(temp)
 }
 canvas.onpointerup=canvas.onpointercancel=()=>{
  if(!drag)return
  const d=drag;drag=null
  if(d.action)move(d.action)
+ else if(d.f){sheet(goods[d.start.id].name);btn('Убрать в мои вещи',()=>{move({type:'pack',slot:d.slot});close()})}
+ else if(d.slot>=0&&d.start.id===13)frameMenu(d.slot)
  else if(d.slot>=0){sheet(goods[flat.decor[d.slot].id].name);btn('Снять игрушку',()=>{move({type:'remove',slot:d.slot});close()})}
  else inventory()
 }
@@ -163,14 +176,22 @@ function inventory(){
   if(!flat.owned[id])return
   const active=type==='tree'?flat.tree===id:flat.lights===id
   const b=btn('',()=>{
+   if(goods[id].w){move({type:'place',id});close();return say('Перетащи предмет на нужное место')}
+   if(id===13)return frameMenu()
    if(type!=='tree'&&flat.tree<0)return say('Сначала поставь ёлку')
    move({type:type==='tree'?'tree':type==='toy'?'hang':'lights',id:active?-1:id})
    close()
    if(type==='toy')say('Перетащи игрушку с середины ёлки')
   },false,grid)
   b.append(previewItem(id));el('span',name,b)
-  el('strong',active?'Убрать':type==='tree'?'Поставить':type==='toy'?'Повесить · '+flat.owned[id]:'Включить',b)
+  el('strong',goods[id].w?'Поставить · '+flat.owned[id]:id===13?'Выбрать фото':active?'Убрать':type==='tree'?'Поставить':type==='toy'?'Повесить · '+flat.owned[id]:'Включить',b)
  })
+ if(flat.furniture?.length){
+  btn('Расставленная мебель',()=>{
+   sheet('Мебель в квартире')
+   flat.furniture.forEach((o,slot)=>btn('Убрать · '+goods[o.id].name,()=>{move({type:'pack',slot});inventory()}))
+  })
+ }
  btn('В магазин',enterShop)
  if(data.letter)btn('Письмо для Леры',()=>{sheet('Для Леры');info(data.letter)})
 }
@@ -191,11 +212,12 @@ function share(keys){
 }
 function sharing(){
  sheet('Мой дом')
+
  info(flat.place?formatPlace(flat.place):'Выбери дом для первой квартиры.')
  btn('Поделиться домом',invite)
  btn('Карта России',()=>showMap())
 }
-function formatPlace(p){return p.city+', '+p.street+', д. '+p.house}
+function formatPlace(p){return p.city+', '+p.street+', д. '+p.house+(p.unit?', кв. '+p.unit:'')}
 function locate(){
  if(flat.place)return
  sheet('Выбери первый дом')
@@ -279,6 +301,8 @@ function showMap(focus,pick=false,initial){
     const [city,street,house]=fields.map(f=>f.value.trim())
     if(!city||!street||!(/\d/.test(house)))return say('Укажи город, улицу и номер дома')
     const place={city,street,house,lat:coords[0],lon:coords[1]}
+    unitForm(detail,unit=>{
+    place.unit=unit
     detail.replaceChildren()
     el('strong',formatPlace(place),detail)
     el('p','После заселения изменить адрес будет нельзя.',detail)
@@ -289,6 +313,7 @@ function showMap(focus,pick=false,initial){
      if(visitAfterMove)showMap(visitAfterMove)
     },true,detail)
     btn('Выбрать другое место',()=>showMap(null,true,coords),false,detail)
+    },place,()=>choose(...coords))
    },true,detail)
    centerOn(coords)
   }

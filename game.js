@@ -14,8 +14,21 @@ const catalog=[
  {id:9,type:'toy',name:'Бант',price:42,color:'#e13a62',model:'bow'},
  {id:10,type:'lights',name:'Свечи',price:135,color:['#ffce58']},
  {id:11,type:'lights',name:'Карнавал',price:215,color:['#ff5b50','#46ffac','#61bfff','#ffbd42']},
- {id:12,type:'lights',name:'Иней',price:170,color:['#a0faff','#daefff']}
+ {id:12,type:'lights',name:'Иней',price:170,color:['#a0faff','#daefff']},
+ {id:13,type:'toy',name:'Рамка с фото',price:65,unique:true,model:'photo'},
+ {id:14,type:'table',name:'Стол «Орех»',price:180,w:110,h:65},
+ {id:15,type:'table',name:'Стол «Север»',price:245,w:124,h:70},
+ {id:16,type:'chair',name:'Стул «Вишня»',price:90,w:44,h:83},
+ {id:17,type:'chair',name:'Стул «Мята»',price:115,w:48,h:87},
+ {id:18,type:'vase',name:'Ваза «Лагуна»',price:55,w:34,h:48},
+ {id:19,type:'vase',name:'Ваза «Рябина»',price:75,w:36,h:57},
+ {id:20,type:'lamp',name:'Торшер «Мёд»',price:165,w:62,h:144},
+ {id:21,type:'lamp',name:'Лампа «Закат»',price:85,w:46,h:60}
 ]
+function purchased(p,id){
+ const g=goods[id]
+ return g.unique?!!(p.owned[id]||p.decor.some(o=>o.id===id)):!g.w&&g.type!=='toy'&&!!p.owned[id]
+}
 const goods=[]
 for(const item of catalog){
  if(goods[item.id])throw Error('Повторяется номер товара')
@@ -26,7 +39,7 @@ function onSale(item,now=Date.now()){
 }
 function rubles(value){return value.toLocaleString('ru-RU')+' ₽'}
 const cities=[['Москва',55.75,37.61],['Казань',55.79,49.12],['Санкт-Петербург',59.94,30.32],['Екатеринбург',56.84,60.61],['Новосибирск',55.03,82.92],['Владивосток',43.12,131.9],['Иркутск',52.28,104.3],['Сочи',43.59,39.73],['Красноярск',56.01,92.86],['Омск',54.99,73.37],['Самара',53.2,50.14],['Пермь',58,56.26],['Уфа',54.73,55.97],['Тюмень',57.15,65.53],['Калининград',54.71,20.5]]
-const newFlat=()=>({money:80,owned:goods.map(()=>0),tree:-1,x:200,y:451,decor:[],lights:-1,best:0,city:0})
+const newFlat=()=>({money:80,owned:goods.map(()=>0),tree:-1,x:200,y:451,decor:[],furniture:[],lights:-1,best:0,city:0})
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 const levels=[
  {name:'Лёгкая',rate:2,speed:.72,warning:1.55},
@@ -39,13 +52,49 @@ function applyMove(p,a){
  function check(ok){if(!ok)throw Error('Действие недоступно')}
  const index=(n,max)=>Number.isInteger(n)&&n>=0&&n<max
  const validPoint=()=>Number.isFinite(x)&&Number.isFinite(y)
+ const furniture=p.furniture||=[]
+ function onTop(table){
+  const g=goods[table.id]
+  if(g.type!=='table')return []
+  return furniture.filter(o=>(goods[o.id].type==='vase'||o.id===21)&&o.y===table.y-g.h&&Math.abs(o.x-table.x)<=g.w/2)
+ }
  switch(a.type){
+ case 'photo':
+  check(purchased(p,13)&&typeof a.src==='string'&&a.src.length<=32000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(a.src))
+  p.picture=a.src;break
+ case 'place':
+  check(index(id,goods.length)&&goods[id].w&&p.owned[id]>0)
+  p.owned[id]--
+  furniture.push({id,x:90+furniture.length*83%220,y:463})
+  break
+ case 'pack':
+  check(index(slot,furniture.length))
+  for(const item of onTop(furniture[slot]))item.y=furniture[slot].y
+  p.owned[furniture.splice(slot,1)[0].id]++
+  break
+ case 'furnish':{
+  check(index(slot,furniture.length)&&validPoint())
+  const o=furniture[slot],g=goods[o.id],half=g.w/2+10
+  const carried=onTop(o),oldX=o.x
+  o.x=clamp(x,half,400-half);o.y=clamp(y,419,492)
+  for(const item of carried){item.x+=o.x-oldX;item.y=o.y-g.h}
+  if(g.type==='vase'||o.id===21){
+   const table=furniture.find(f=>goods[f.id].type==='table'&&Math.abs(f.x-o.x)<goods[f.id].w/2&&Math.abs(f.y-goods[f.id].h-y)<18)
+   if(table){
+    const limit=(goods[table.id].w-g.w)/2
+    o.x=clamp(o.x,table.x-limit,table.x+limit)
+    o.y=table.y-goods[table.id].h
+   }
+  }
+  break
+ }
  case 'address':{
   check(!p.place)
   const {lat,lon,city,street,house}=a.place
   check(Number.isFinite(lat)&&Math.abs(lat)<=85&&Number.isFinite(lon)&&Math.abs(lon)<=180)
   check([city,street,house].every(t=>typeof t==='string'&&t.trim()&&t.length<=100)&&/\d/.test(house))
-  p.place={lat,lon,city,street,house}
+  check(typeof a.place.unit==='string'&&/^[1-9]\d{0,4}$/.test(a.place.unit))
+  p.place={lat,lon,city,street,house,unit:a.place.unit}
   break
  }
  case 'pay':
@@ -55,7 +104,7 @@ function applyMove(p,a){
   p.money+=wage(a.ms,a.level)
   break
  case 'buy':
-  check(index(id,goods.length)&&onSale(goods[id])&&p.money>=goods[id].price&&(goods[id].type==='toy'||!p.owned[id]))
+  check(index(id,goods.length)&&onSale(goods[id])&&p.money>=goods[id].price&&!purchased(p,id))
   p.money-=goods[id].price
   p.owned[id]=(p.owned[id]||0)+1
   break

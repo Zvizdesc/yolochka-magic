@@ -2,6 +2,8 @@
 const departments={
  tree:{label:'ЁЛКИ',capacity:3},
  toy:{label:'ЁЛОЧНЫЕ ИГРУШКИ',capacity:8},
+ table:{label:'СТОЛЫ',capacity:2},chair:{label:'СТУЛЬЯ',capacity:2},
+ vase:{label:'ВАЗЫ',capacity:2},lamp:{label:'СВЕТИЛЬНИКИ',capacity:2},
  lights:{label:'ГИРЛЯНДЫ',capacity:3}
 }
 let inShop=false,aisles=[],bay=0,selected=null,walkFrame,stockTimer
@@ -117,7 +119,7 @@ function drawStock(page,index){
  const targets=[]
  page.items.forEach((item,i)=>{
   const {id,type}=item
-  const x=type==='toy'?62+i%4*92:80+i*120
+  const x=item.w?111+i*178:type==='toy'?62+i%4*92:80+i*120
   const y=type==='toy'&&i<4?246:364
   if(type==='tree'){
    rect(x-53,343,106,21,'#654438');rect(x-53,345,106,6,'#c28a4d')
@@ -126,7 +128,11 @@ function drawStock(page,index){
   }else if(type==='toy'){
    rect(x-30,y-83,60,5,'#183136')
    rect(x-1,y-80,3,30,'#f4d18c')
-   ornament(id,x,y-46,2.1)
+   ornament(id,x,y-46,id===13?1.32:2.1)
+  }else if(item.w){
+   rect(x-75,340,150,24,'#73422e');rect(x-75,340,150,6,'#dfa35e')
+   for(let j=-64;j<70;j+=22)rect(x+j,350,14,10,'#352932')
+   furnishing(id,x,340,Math.min(2.35,139/item.w,171/item.h))
   }else{
    rect(x-53,165,106,146,'#192835');rect(x-51,167,102,142,'#193d42')
    for(let j=0;j<3;j++){
@@ -146,7 +152,7 @@ function drawStock(page,index){
   }
   rect(x-36,y-1,72,25,'#633b2a');rect(x-35,y,70,22,'#ffe294')
   const h=type==='toy'?104:223
-  targets.push({item,x,y:y+21-h,w:type==='toy'?86:112,h})
+  targets.push({item,x,y:y+21-h,w:item.w?154:type==='toy'?86:112,h})
  })
  c=previous
  return {canvas,targets}
@@ -221,8 +227,8 @@ function refreshShop(){
  aisle.querySelectorAll('button').forEach(b=>b.classList.toggle('picked',b.dataset.item===String(selected?.id)))
  if(selected){
   const {id,name,price,type}=selected
-  const owned=type!=='toy'&&flat.owned[id]>0
-  hint.textContent=name+' · '+rubles(price)+(type==='toy'?' за штуку':'')
+  const owned=purchased(flat,id)
+  hint.textContent=name+' · '+rubles(price)+(id===13?' · 1 на дом':type==='toy'?' за штуку':'')
   btn('Назад',()=>{selected=null;refreshShop()},false,nav)
   const buy=btn(owned?'Уже куплено':flat.money<price?'Не хватает '+rubles(price-flat.money):'Купить за '+rubles(price),()=>{
    if(!onSale(goods[id]))return rebuildShop()

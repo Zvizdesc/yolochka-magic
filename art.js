@@ -79,7 +79,7 @@ function buildRoom(){
   rect(54,y+4,62,78,'#365655')
  }
  rect(101,310,14,24,'#252938');rect(103,311,10,19,'#bf7b45');rect(96,315,14,4,'#ffe3a0')
- rect(70,254,30,17,'#162f3a');c.fillStyle='#ffde9d';c.font='bold 11px monospace';c.fillText('24',78,266)
+ rect(70,254,30,17,'#162f3a');c.fillStyle='#ffde9d';c.font='bold 11px monospace';
  rect(152,313,13,16,'#975848');rect(152,312,12,14,'#ffe4b2')
  // Floorboards
  for(let j=0;j<6;j++){
@@ -107,7 +107,8 @@ function buildRoom(){
  }
  c=ctx
 }
-function ornament(id,x,y,scale=1){
+function ornament(id,x,y,scale=1,src){
+ if(id===13)return photoFrame(x,y,scale,src)
  c.save();c.translate(x,y);c.scale(scale,scale)
  const color=goods[id].color
  if(goods[id].model==='star'){
@@ -165,18 +166,25 @@ function pine(id,lights){
 }
 function paint(p){
  c=ctx;c.drawImage(backdrop,0,0)
- if(p.tree<0)return
+ c.save();c.fillStyle='#ffde9d';c.font='bold 11px monospace';c.textAlign='center'
+ c.fillText(p.place?.unit||guest?.place?.unit||'24',85,266,28);c.restore()
+ for(const o of p.furniture||[])if(goods[o.id].type==='lamp'&&o.id===20)furnishing(o.id,o.x,o.y)
+ if(p.tree>=0){
  c.save();c.beginPath();c.rect(10,110,380,395);c.clip()
  c.translate(p.x,p.y);const size=goods[p.tree].size;c.scale(size,size)
  c.fillStyle='#28172766';c.beginPath();c.ellipse(0,0,68,9,0,0,7);c.fill()
  pine(p.tree,p.lights)
- for(const item of p.decor)ornament(item.id,item.x,item.y)
+ for(const item of p.decor)ornament(item.id,item.x,item.y,1,p.picture)
  c.restore()
+ }
+ for(const o of roomOrder(p))if(o.id!==20)furnishing(o.id,o.x,o.y)
 }
 function previewItem(id){
  const icon=document.createElement('canvas')
  icon.width=100;icon.height=100;c=icon.getContext('2d')
- if(goods[id].type==='tree'){c.translate(50,94);c.scale(.32,.32);pine(id,-1)}
+ if(goods[id].w)furnishing(id,50,94,Math.min(1.65,92/goods[id].w,88/goods[id].h))
+ else if(id===13)photoFrame(50,56,1.7,flat.picture)
+ else if(goods[id].type==='tree'){c.translate(50,94);c.scale(.32,.32);pine(id,-1)}
  else if(goods[id].type==='toy')ornament(id,50,53,2.4)
  else for(let j=0;j<5;j++){
   const t=goods[id].color,color=t[j%t.length],y=40+Math.sin(j*.78)*18
